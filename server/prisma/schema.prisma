@@ -1,0 +1,111 @@
+
+// Prisma schema for SQLite
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  cpf          String?  @unique
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  role         String   // 'ADMIN' | 'PROFESSOR' | 'STUDENT'
+
+  // Student relation
+  classId Int?
+  class   Class? @relation(fields: [classId], references: [id])
+
+  quizzesCreated Quiz[] @relation("ProfessorQuizzes")
+
+  attempts Attempt[]
+  favorites Favorite[]
+  createdAt DateTime @default(now())
+}
+
+model Class {
+  id      Int    @id @default(autoincrement())
+  name    String
+  code    String  @unique
+  students User[]
+  assignments QuizAssignment[]
+}
+
+model Quiz {
+  id          Int       @id @default(autoincrement())
+  title       String
+  category    String
+  status      String    @default("RASCUNHO") // 'RASCUNHO' | 'PUBLICADO'
+  createdAt   DateTime  @default(now())
+  professor   User      @relation("ProfessorQuizzes", fields: [professorId], references: [id])
+  professorId Int
+
+  questions   Question[]
+  assignments QuizAssignment[]
+  favorites   Favorite[]
+  attempts    Attempt[]
+}
+
+model Question {
+  id         Int      @id @default(autoincrement())
+  quiz       Quiz     @relation(fields: [quizId], references: [id])
+  quizId     Int
+  prompt     String
+  type       String   // 'MULTIPLE' | 'TRUE_FALSE' | 'ESSAY'
+  options    String?  // JSON string: [{id:'A', text:'...'},{...}]
+  correct    String?  // MULTIPLE: 'A'...'D', TRUE_FALSE: 'true'|'false'
+  createdAt  DateTime @default(now())
+
+  answers    Answer[]
+}
+
+model QuizAssignment {
+  id       Int   @id @default(autoincrement())
+  quiz     Quiz  @relation(fields: [quizId], references: [id])
+  quizId   Int
+  class    Class @relation(fields: [classId], references: [id])
+  classId  Int
+}
+
+model Attempt {
+  id          Int      @id @default(autoincrement())
+  student     User     @relation(fields: [studentId], references: [id])
+  studentId   Int
+  quiz        Quiz     @relation(fields: [quizId], references: [id])
+  quizId      Int
+  startedAt   DateTime @default(now())
+  submittedAt DateTime?
+  score       Float?
+
+  answers     Answer[]
+
+  @@unique([studentId, quizId])
+}
+
+model Answer {
+  id         Int      @id @default(autoincrement())
+  attempt    Attempt  @relation(fields: [attemptId], references: [id])
+  attemptId  Int
+  question   Question @relation(fields: [questionId], references: [id])
+  questionId Int
+  answerText String?
+  isCorrect  Boolean?
+  createdAt  DateTime @default(now())
+}
+
+model Favorite {
+  id        Int     @id @default(autoincrement())
+  student   User    @relation(fields: [studentId], references: [id])
+  studentId Int
+  quiz      Quiz    @relation(fields: [quizId], references: [id])
+  quizId    Int
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, quizId])
+}
